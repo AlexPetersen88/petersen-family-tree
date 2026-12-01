@@ -2,7 +2,31 @@
 // children of those marriages, and siblings who share those parents.
 // Show full tree restores the complete couple-and-children layout.
 const ROOT='P6';
-const W=300,H=104,COUPLE_GAP=40,UNIT_GAP=64,ROOT_GAP=200,GY=200;
+const MOBILE=()=>matchMedia('(max-width:800px)').matches;
+// Phone names are 18px in the SVG. This scale keeps them at least 16px
+// on screen, and a 13px floor stays at 12px.
+const PHONE_K=12/13;
+let W=300,H=104,COUPLE_GAP=40;
+const UNIT_GAP=64,ROOT_GAP=200,GY=200;
+let metricSig='';
+function syncCardMetrics(){
+  let nW,nH,nG;
+  if(!MOBILE()){nW=300;nH=104;nG=40}
+  else{
+    // (viewport − 16 − 16 − 28) / 2, then unscale so the on-screen card
+    // is that wide at PHONE_K. 28px is the couple bar.
+    const screen=Math.max(120,(window.innerWidth-60)/2);
+    nW=screen/PHONE_K;
+    nG=28/PHONE_K;
+    nH=128;
+  }
+  const sig=nW.toFixed(2)+'|'+nH+'|'+nG.toFixed(2);
+  if(sig===metricSig)return false;
+  metricSig=sig;
+  W=nW;H=nH;COUPLE_GAP=nG;
+  return true;
+}
+syncCardMetrics();
 function listedParents(id){return (P[id].parents||[]).filter(pid=>P[pid])}
 function parentKey(id){return listedParents(id).slice().sort().join('|')}
 function neighborhood(id){
@@ -453,7 +477,7 @@ function tightenFocus(layout, focusId){
 }
 function layoutFocus(id){return tightenFocus(computeLayout(neighborhood(id), id), id)}
 let gen, pos, fullTree=false, layoutKey='';
-const fullLayout=computeLayout(null);
+let fullLayout=computeLayout(null);
 function useLayout(next){gen=next.gen;pos=next.pos}
 useLayout(layoutFocus(ROOT));
 layoutKey=[...neighborhood(ROOT)].sort().join(',');
@@ -591,40 +615,110 @@ function textWidth(label,size){
   t.remove();
   return w>1?w:label.length*size*0.62;
 }
+function badgeLines(label,maxText,size){
+  if(textWidth(label,size)<=maxText)return [label];
+  const words=label.split(' ');
+  if(words.length<2)return [label];
+  let best=null;
+  for(let i=1;i<words.length;i++){
+    const a=words.slice(0,i).join(' ');
+    const b=words.slice(i).join(' ');
+    const w=Math.max(textWidth(a,size),textWidth(b,size));
+    if(!best||w<best.w)best={w,a,b};
+  }
+  return best?[best.a,best.b]:[label];
+}
 function addBadges(parent,parts){
-  const icon=16,after=8,between=24,size=16,padX=8;
-  const widths=parts.map(([,label])=>icon+after+textWidth(label,size));
-  const total=widths.reduce((sum,w)=>sum+w,0)+between*(parts.length-1);
-  let x=(W-total)/2;
-  const y=72;
-  parts.forEach(([kind,label],i)=>{
-    const b=el('g',{class:'badge-svg'+(kind==='living'?' badge-living':'')},parent);
-    el('rect',{class:'badge-bg',x:x-padX,y:y-4,width:widths[i]+padX*2,height:24,rx:12},b);
-    drawIcon(kind,b,x,y);
-    el('text',{class:'status',x:x+icon+after,y:y+12.5,'font-size':size},b).textContent=label;
-    x+=widths[i]+between;
+  const icon=16,after=8,between=24,padX=8;
+  const narrow=MOBILE();
+  const maxPill=Math.max(48,W-8);
+  let size=narrow?14:16;
+  const linesFor=(label)=>{
+    const max=maxPill-icon-after-padX*2;
+    for(let s=14;s>=12;s--){
+      if(textWidth(label,s)<=max){size=s;return [label]}
+    }
+    size=12;
+    return badgeLines(label,max,12);
+  };
+  const laid=parts.map(([kind,label])=>{
+    const lines=narrow?linesFor(label):[label];
+    const textW=Math.max(...lines.map(l=>textWidth(l,size)));
+    return {kind,label,lines,width:Math.min(maxPill,textW+icon+after+padX*2)};
   });
+  const total=laid.reduce((sum,b)=>sum+b.width,0)+between*(laid.length-1);
+  let x=Math.max(4,(W-total)/2);
+  const y=narrow?78:72;
+  laid.forEach(b=>{
+    const pillH=b.lines.length>1?36:24;
+    const g=el('g',{class:'badge-svg'+(b.kind==='living'?' badge-living':'')},parent);
+    el('rect',{class:'badge-bg',x:x,y:y-4,width:b.width,height:pillH,rx:12},g);
+    drawIcon(b.kind,g,x+padX,y);
+    const text=el('text',{class:'status',x:x+padX+icon+after,'font-size':size},g);
+    text.style.fontSize=size+'px';
+    b.lines.forEach((line,i)=>{
+      const span=el('tspan',{x:x+padX+icon+after,y:y+(b.lines.length>1?8:12.5)+i*(size+1)},text);
+      span.textContent=line;
+    });
+    x+=b.width+between;
+  });
+}
+function wrapName(short){
+  const maxW=Math.max(40,W-28);
+  if(textWidth(short,18)<=maxW)return {size:18,lines:[short]};
+  if(textWidth(short,16)<=maxW)return {size:16,lines:[short]};
+  const words=short.split(/\s+/).filter(Boolean);
+  if(words.length<2){
+    let size=16;
+    while(size>13&&textWidth(short,size)>maxW)size-=0.5;
+    return {size,lines:[short]};
+  }
+  let best=null;
+  for(let i=1;i<words.length;i++){
+    const a=words.slice(0,i).join(' ');
+    const b=words.slice(i).join(' ');
+    const w=Math.max(textWidth(a,16),textWidth(b,16));
+    if(!best||w<best.w)best={w,a,b};
+  }
+  let size=16;
+  while(size>13&&Math.max(textWidth(best.a,size),textWidth(best.b,size))>maxW)size-=0.5;
+  return {size,lines:[best.a,best.b]};
+}
+function drawNodeFace(g,p){
+  while(g.firstChild)g.removeChild(g.firstChild);
+  const short=shortName(p.name);
+  const label=personLabel(p);
+  const kind=label.kind;
+  const yearLine=p.living?'':yrs(p);
+  g.setAttribute('class','node '+(kind==='family'?'family':kind==='living'?'living':'records')+(kind==='candidate'?' candidate':''));
+  g.setAttribute('aria-label',`${short}${yearLine?', '+yearLine:''}, ${label.label}`);
+  el('rect',{width:W,height:H,rx:16},g);
+  if(MOBILE()){
+    const wrapped=wrapName(short);
+    const text=el('text',{class:'nm',x:W/2,'text-anchor':'middle','font-size':wrapped.size},g);
+    const lineH=wrapped.size+3;
+    const y0=wrapped.lines.length>1?24:36;
+    wrapped.lines.forEach((line,i)=>{
+      const span=el('tspan',{x:W/2,y:y0+i*lineH},text);
+      span.textContent=line;
+    });
+    el('text',{class:'sub',x:W/2,y:68,'text-anchor':'middle','font-size':15},g).textContent=yearLine;
+  }else{
+    el('text',{class:'nm',x:W/2,y:32,'text-anchor':'middle','font-size':nameSize(short)},g).textContent=short;
+    el('text',{class:'sub',x:W/2,y:52,'text-anchor':'middle','font-size':15},g).textContent=yearLine;
+  }
+  addBadges(g,[[kind,label.label]]);
 }
 const nodes={};
 document.getElementById('svg').getBoundingClientRect();
 PEOPLE.people.forEach(p=>{
   const at=pos[p.id]||{x:0,y:0};
   const x=at.x,y=at.y;
-  const short=shortName(p.name);
-  const label=personLabel(p);
-  const kind=label.kind;
-  const parts=[[kind,label.label]];
-  const yearLine=p.living?'':yrs(p);
   const g=el('g',{
-    class:'node '+(kind==='family'?'family':kind==='living'?'living':'records')+(kind==='candidate'?' candidate':''),
     transform:`translate(${x-W/2},${y-H/2})`,
-    tabindex:'0',role:'button','aria-pressed':'false','data-id':p.id,
-    'aria-label':`${short}${yearLine?', '+yearLine:''}, ${label.label}`
+    tabindex:'0',role:'button','aria-pressed':'false','data-id':p.id
   });
-  el('rect',{width:W,height:H,rx:16},g);
-  el('text',{class:'nm',x:W/2,y:32,'text-anchor':'middle','font-size':nameSize(short)},g).textContent=short;
-  el('text',{class:'sub',x:W/2,y:52,'text-anchor':'middle','font-size':15},g).textContent=yearLine;
-  addBadges(g,parts);
+  drawNodeFace(g,p);
   if(!pos[p.id]){
     g.style.display='none';
     g.setAttribute('aria-hidden','true');
@@ -641,8 +735,16 @@ const sheet=document.getElementById('sheet'),sheetToggle=document.getElementById
 const sheetLabel=document.getElementById('sheetlabel'),sheetAction=document.getElementById('sheetaction');
 const panel=document.getElementById('panel');
 svg.style.visibility='hidden';
-const MOBILE=()=>matchMedia('(max-width:800px)').matches;
 const apply=()=>{vp.setAttribute('transform',`translate(${tx},${ty}) scale(${k})`);svg.style.visibility='visible'};
+function redrawNodeFaces(){PEOPLE.people.forEach(p=>{const g=nodes[p.id];if(g)drawNodeFace(g,p)})}
+function relayoutMetrics(){
+  if(!syncCardMetrics())return false;
+  fullLayout=computeLayout(null);
+  layoutKey='';
+  redrawNodeFaces();
+  ensureLayout(selected||ROOT);
+  return true;
+}
 function peekPx(){
   const bar=document.getElementById('sheetbar');
   const safe=document.getElementById('safeprobe');
@@ -785,14 +887,16 @@ function viewPerson(id,opts={}){
       maxY=Math.max(maxY,pos[qid].y+H/2);
     });
     const padY=12;
-    const zoomPad=sheet.classList.contains('open')?16:64;
-    const usableW=Math.max(160,box.w-zoomPad);
     const contentH=(maxY-minY)*k+padY*2;
     if(contentH<=box.h)ty=(box.h-contentH)/2+padY-k*minY;
     else ty=padY-k*minY;
-    const fits=!fullTree&&couple.span*k<=usableW;
+    // Cards are (viewport−60)/2 with a 28px couple bar, so both people
+    // fit in the viewport. Center the couple instead of dropping the spouse
+    // to make room for the zoom stack.
+    const spanPx=couple.span*k;
+    const fits=!fullTree&&spanPx<=box.w-8;
     const x=fits?couple.x:pos[id].x;
-    tx=(box.w-zoomPad)/2-k*x;
+    tx=box.w/2-k*x;
     apply();
     return;
   }
@@ -1279,13 +1383,15 @@ function syncChrome(){
 }
 addEventListener('resize',()=>{
   syncChrome();
+  const metrics=relayoutMetrics();
   if(document.documentElement.classList.contains('home-open'))return;
   syncPeek();syncInert();
   const w=svg.getBoundingClientRect().width;
   const jumped=Math.abs(w-lastW)>80;
   lastW=w;
-  viewPerson(selected||ROOT,{force:jumped||!selected});
+  viewPerson(selected||ROOT,{force:metrics||jumped||!selected});
 });
+window.syncTreeChrome=syncChrome;
 function boot(){
   syncPeek();
   syncChrome();

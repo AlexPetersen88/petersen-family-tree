@@ -22,6 +22,9 @@
   form.setAttribute('role','search');
   form.setAttribute('autocomplete','off');
   form.innerHTML=
+    '<button type="button" class="finder-toggle" aria-label="Find a person" aria-expanded="false" aria-controls="finder-q">'+
+      '<svg class="finder-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'+
+    '</button>'+
     '<label class="sr" for="finder-q">Find a person</label>'+
     '<input id="finder-q" type="search" placeholder="Find a person (e.g. Elmer)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-autocomplete="list" aria-controls="finder-list" aria-expanded="false">'+
     '<div class="finder-pop" hidden>'+
@@ -31,11 +34,25 @@
     '</div>';
   header.appendChild(form);
   const input=form.querySelector('#finder-q');
+  const toggle=form.querySelector('.finder-toggle');
   const pop=form.querySelector('.finder-pop');
   const list=form.querySelector('#finder-list');
   const status=form.querySelector('#finder-status');
   let active=-1;
   function options(){return Array.prototype.slice.call(list.querySelectorAll('[role="option"]'))}
+  const phoneSearch=window.matchMedia('(max-width:800px)');
+  function setOpen(open){
+    form.classList.toggle('is-open',open);
+    toggle.setAttribute('aria-expanded',open?'true':'false');
+    const hidden=phoneSearch.matches&&!open;
+    input.tabIndex=hidden?-1:0;
+    if(typeof window.syncTreeChrome==='function')window.syncTreeChrome();
+  }
+  setOpen(false);
+  function collapse(){
+    if(!phoneSearch.matches)return;
+    setOpen(false);
+  }
   function close(){
     pop.hidden=true;
     input.setAttribute('aria-expanded','false');
@@ -56,6 +73,7 @@
   }
   function openPerson(id){
     close();
+    collapse();
     input.value='';
     if(onTree()&&typeof window.showPerson==='function'){
       window.showPerson(id);
@@ -102,6 +120,8 @@
       e.preventDefault();
       e.stopPropagation();
       close();
+      collapse();
+      toggle.focus();
       return;
     }
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
@@ -126,11 +146,23 @@
       if(!form.contains(document.activeElement))close();
     },0);
   });
+  toggle.addEventListener('click',function(){
+    const open=!form.classList.contains('is-open');
+    setOpen(open);
+    if(open)input.focus();
+    else close();
+  });
   document.addEventListener('click',function(e){
-    if(!form.contains(e.target))close();
+    if(form.contains(e.target))return;
+    if(e.target.closest&&e.target.closest('#find-person'))return;
+    close();
+    collapse();
   });
   window.PetersenFinder={
-    close:close,
-    focus:function(){input.focus()}
+    close:function(){close();collapse()},
+    focus:function(){
+      if(phoneSearch.matches)setOpen(true);
+      input.focus();
+    }
   };
 })();
