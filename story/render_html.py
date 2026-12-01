@@ -17,10 +17,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 THUMB = {
-    1: "https://tile.openstreetmap.org/12/2182/1285.png",
-    2: "https://tile.openstreetmap.org/12/2180/1286.png",
-    3: "https://tile.openstreetmap.org/11/484/742.png",
-    4: "https://tile.openstreetmap.org/8/60/92.png",
+    1: "../zealand-map.svg",
+    2: "../zealand-map.svg",
+    3: "../redwood-map.svg",
+    4: "../redwood-map.svg",
+}
+THUMB_ALT = {
+    1: "Map of Zealand, Denmark",
+    2: "Map of Zealand, Denmark",
+    3: "Map of Redwood County, Minnesota",
+    4: "Map of Redwood County, Minnesota",
 }
 CHAPTERS = [
     {
@@ -618,7 +624,7 @@ def group_cites(html_text, titles):
         if len(sids) < 2:
             return match.group(0)
         items = "".join(
-            f'<li><a href="source-key.html#{sid}">{html.escape(titles.get(sid, sid))}</a></li>'
+            f'<li><a class="cite-title" href="source-key.html#{sid}">{html.escape(titles.get(sid, sid))}</a></li>'
             for sid in sids
         )
         word = "source" if len(sids) == 1 else "sources"
@@ -1022,7 +1028,7 @@ def render():
             "<li>"
             f'<a class="chapter-card" href="{chapter["html"]}">'
             f'<span class="chapter-num">{item["n"]}</span>'
-            f'<img class="chapter-thumb" alt="" src="{THUMB[item["n"]]}">'
+            f'<img class="chapter-thumb" alt="{html.escape(THUMB_ALT[item["n"]])}" src="{THUMB[item["n"]]}">'
             "<span class=\"chapter-copy\">"
             f"<span class=\"chapter-title\">{inline(item['title'], ids, False)}</span>"
             f"<span class=\"chapter-sum\">{inline(item['summary'], ids, False)}</span>"

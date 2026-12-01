@@ -602,3 +602,10 @@ a.cite{display:inline-flex;align-items:center;min-height:32px;padding:6px 8px;ma
 .download-kicker,.pager .dir,.flag,#panel h3,#panel dt{font-size:.875rem}
 .pager a.next,.pager a.prev{min-height:48px}
 .pager .label{font-size:1rem}
+
+/* F39: grouped source titles stay inside the chapter column. */
+.cite-group{max-width:100%}
+.cite-group ul{max-width:100%;overflow-x:hidden}
+.cite-group a{max-width:100%;overflow-wrap:anywhere}
+/* F40: jump lands with the section heading clear of the pills. */
+.family-list h2{margin-top:0;padding-top:56px}
