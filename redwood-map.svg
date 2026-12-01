@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="800 0 800 520">
+  <title>Redwood County, Minnesota</title>
+  <rect x="800" width="800" height="520" fill="#F4EDE3"/>
+  <g transform="translate(800 0)">
+    <path fill="#E7D3BC" d="M96 0H800v448H96z"/>
+    <g fill="none" stroke="#8C5A32" stroke-width="3">
+      <path d="M96 48H800M96 148H800M96 248H800M96 348H800M96 448H800"/>
+      <path d="M272 0v448M448 0v448M624 0v448M800 0v448"/>
+    </g>
+    <path fill="#5C2E06" d="M448 148h176v100H448z"/>
+    <path fill="none" stroke="#3E2410" stroke-width="8" d="M96 0v448h704"/>
+  </g>
+</svg>

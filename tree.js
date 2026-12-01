@@ -557,8 +557,10 @@ function personLabel(p){
   if(isCandidate(p))return {kind:'candidate',label:'Possible match, not proven'};
   if(/RECORD-SOURCED/i.test(blob)||/\bHIT\b/i.test(blob))
     return {kind:'records',label:'Found in records'};
-  // "VERIFIED 1900 census only so far" is a research note, not a family-facing grade.
+  // "VERIFIED 1900 census only so far" and "APPROVED from S152 obit only"
+  // are research notes, not family-facing grades. The stored status stays.
   if(/^VERIFIED\b/i.test(p.status||''))return {kind:'records',label:'Found in records'};
+  if(/^APPROVED\b/i.test(p.status||''))return {kind:'records',label:'Found in records'};
   const head=(p.status||'').split(':')[0].replace(/not confirmed by family/ig,'').trim();
   if(head&&head.length<=40)return {kind:'records',label:head};
   return {kind:'records',label:'Found in records'};
@@ -1350,9 +1352,13 @@ document.getElementById('familylist')?.addEventListener('click',e=>{
     const list=document.getElementById('familylist');
     if(section&&list){
       e.preventDefault();
+      const heading=section.querySelector('h2')||section;
       const bar=list.querySelector('.list-jump');
-      const top=section.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop;
-      list.scrollTop=Math.max(0,top-(bar?bar.offsetHeight:0));
+      const desired=bar?bar.getBoundingClientRect().bottom:0;
+      const delta=heading.getBoundingClientRect().top-desired;
+      // The heading has 56px of padding above its text, so landing the
+      // box on the pills puts the words about 56px further down.
+      list.scrollTop=Math.max(0,list.scrollTop+delta);
     }
     return;
   }
