@@ -18,7 +18,9 @@
 <meta name="twitter:image" content="https://alexpetersen88.github.io/petersen-family-tree/og.png">
 <link rel="canonical" href="https://alexpetersen88.github.io/petersen-family-tree/sources.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230C3B2E'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css"></head><body class="page">
+<link rel="stylesheet" href="style.css">
+<script>if(new URLSearchParams(location.search).get('person'))document.documentElement.classList.add('person-sources')</script>
+</head><body class="page">
 <a class="skip" href="#content">Skip to content</a>
 <div class="sticky-chrome">
 <header><div class="brand"><p class="eyebrow">Redwood County, Minnesota</p><p class="brand"><a href="index.html#start">The Petersen Family</a></p></div>
@@ -87,13 +89,20 @@ function renderSources(){
 document.getElementById('source-q').addEventListener('input',renderSources);
 document.getElementById('source-all').addEventListener('click',()=>{showAll=true;renderSources()});
 renderSources();
+function scrollPersonSources(){
+  if(!backId)return;
+  const banner=document.querySelector('.banner');
+  if(banner)banner.hidden=true;
+  const head=document.getElementById('source-head');
+  const chrome=document.querySelector('.sticky-chrome');
+  if(!head||!chrome)return;
+  const offset=chrome.getBoundingClientRect().height+12;
+  const top=head.getBoundingClientRect().top+window.scrollY-offset;
+  window.scrollTo(0,Math.max(0,top));
+}
 if(backId){
   document.getElementById('research-notes')?.remove();
-  const table=document.querySelector('main table');
-  const chrome=document.querySelector('header');
-  const offset=(chrome?chrome.offsetHeight:160)+8;
-  const top=table.getBoundingClientRect().top+window.scrollY-offset;
-  window.scrollTo(0,Math.max(0,top));
+  scrollPersonSources();
 }
 const direct=PEOPLE.people.flatMap(p=>(p.sources||[]).filter(s=>/^https?:/.test(s)).map(s=>`<li><a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a> — ${esc(p.name)}</li>`));
 notes.innerHTML=SOURCE_NOTES.map(n=>`<p>${esc(n)}</p>`).join('')+(direct.length?`<h3>Direct links cited on people</h3><ul>${direct.join('')}</ul>`:'');
@@ -108,5 +117,5 @@ function revealHash(){
   const top=target.getBoundingClientRect().top+window.scrollY-(chrome?chrome.offsetHeight:0)-12;
   window.scrollTo(0,Math.max(0,top));
 }
-addEventListener('load',()=>requestAnimationFrame(revealHash));
+addEventListener('load',()=>requestAnimationFrame(()=>{scrollPersonSources();revealHash()}));
 </script></body></html>
