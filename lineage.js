@@ -68,6 +68,7 @@
     if(/RECORD-SOURCED/i.test(blob)||/\bHIT\b/i.test(blob))
       return {kind:'records',label:'Found in records'};
     if(/^VERIFIED\b/i.test(p.status||''))return {kind:'records',label:'Found in records'};
+    if(/^APPROVED\b/i.test(p.status||''))return {kind:'records',label:'Found in records'};
     const head=(p.status||'').split(':')[0].replace(/not confirmed by family/ig,'').trim();
     if(head&&head.length<=40)return {kind:'records',label:head};
     return {kind:'records',label:'Found in records'};
