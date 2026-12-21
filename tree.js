@@ -593,8 +593,9 @@ function statusKind(p){return personLabel(p).kind}
 function statusWord(p){return personLabel(p).label}
 function statusLong(p){return personLabel(p).label}
 function iconStroke(extra){return Object.assign({fill:'none',stroke:'currentColor','stroke-width':'1.6','stroke-linecap':'round','stroke-linejoin':'round'},extra)}
-function drawIcon(kind,parent,x,y){
-  const g=el('g',{class:'badge-ico',transform:`translate(${x} ${y})`},parent);
+function drawIcon(kind,parent,x,y,size=16){
+  const scale=size/16;
+  const g=el('g',{class:'badge-ico',transform:`translate(${x} ${y}) scale(${scale})`},parent);
   if(kind==='family'){
     el('circle',iconStroke({cx:8,cy:8,r:6.25}),g);
     el('path',iconStroke({d:'M4.8 8.2 7 10.3 11.3 5.6'}),g);
@@ -631,17 +632,19 @@ function badgeLines(label,maxText,size){
   return best?[best.a,best.b]:[label];
 }
 function addBadges(parent,parts){
-  const icon=16,after=8,between=24,padX=8;
   const narrow=MOBILE();
-  const maxPill=Math.max(48,W-8);
+  // Phone cards are 165px on screen. Keep "Confirmed by family" on one line
+  // at 13px or larger, inside a 150px pill.
+  const icon=narrow?12:16,after=narrow?3:8,between=24,padX=narrow?3:8;
+  const maxPill=narrow?Math.max(48,150/PHONE_K):Math.max(48,W-8);
   let size=narrow?14:16;
   const linesFor=(label)=>{
     const max=maxPill-icon-after-padX*2;
-    for(let s=14;s>=12;s--){
+    for(let s=14;s>=13;s--){
       if(textWidth(label,s)<=max){size=s;return [label]}
     }
-    size=12;
-    return badgeLines(label,max,12);
+    size=13;
+    return badgeLines(label,max,13);
   };
   const laid=parts.map(([kind,label])=>{
     const lines=narrow?linesFor(label):[label];
@@ -655,7 +658,7 @@ function addBadges(parent,parts){
     const pillH=b.lines.length>1?36:24;
     const g=el('g',{class:'badge-svg'+(b.kind==='living'?' badge-living':'')},parent);
     el('rect',{class:'badge-bg',x:x,y:y-4,width:b.width,height:pillH,rx:12},g);
-    drawIcon(b.kind,g,x+padX,y);
+    drawIcon(b.kind,g,x+padX,y,icon);
     const text=el('text',{class:'status',x:x+padX+icon+after,'font-size':size},g);
     text.style.fontSize=size+'px';
     b.lines.forEach((line,i)=>{
@@ -892,6 +895,9 @@ function viewPerson(id,opts={}){
     const contentH=(maxY-minY)*k+padY*2;
     if(contentH<=box.h)ty=(box.h-contentH)/2+padY-k*minY;
     else ty=padY-k*minY;
+    // About 76px of empty canvas sits above the parent row. Lift the Focus
+    // frame so the child row ends near y=648 and stays clear of the zoom row.
+    ty-=44;
     // Cards are (viewport−60)/2 with a 28px couple bar, so both people
     // fit in the viewport. Center the couple instead of dropping the spouse
     // to make room for the zoom stack.
@@ -900,6 +906,19 @@ function viewPerson(id,opts={}){
     const x=fits?couple.x:pos[id].x;
     tx=box.w/2-k*x;
     apply();
+    // The child row can sit a few pixels left of the couple. Keep at least
+    // 16px between the leftmost on-screen card and the screen edge.
+    let minLeft=Infinity;
+    Object.keys(pos).forEach(qid=>{
+      const n=nodes[qid];
+      if(!n||n.style.display==='none')return;
+      const r=n.getBoundingClientRect();
+      if(r.right>0&&r.left<box.w)minLeft=Math.min(minLeft,r.left);
+    });
+    if(minLeft<16){
+      tx+=16-minLeft;
+      apply();
+    }
     return;
   }
   if(fullTree||!opts.force){

@@ -543,8 +543,8 @@ html.home-open body.tree .banner{display:block}
   body.tree .scope button{min-height:44px;padding:0 8px;font-size:.9375rem}
   body.tree .legend summary{min-height:44px;min-width:44px;padding:0 12px}
   body.tree .pane-toggle{display:none}
-  body.tree .ctrl{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(var(--peek) + 8px);margin:0;width:48px;flex-direction:column;gap:8px;z-index:6}
-  body.tree .ctrl button{width:48px;min-width:48px;height:48px;min-height:48px;padding:0}
+  body.tree .ctrl{position:fixed;right:12px;bottom:80px;margin:0;width:auto;height:44px;flex-direction:row;gap:8px;z-index:6}
+  body.tree .ctrl button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0}
   body.tree .ctrl-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
   body.tree:has(#sheet.open) .ctrl{display:none}
   #sheet{max-height:min(85dvh, calc(100dvh - var(--chrome, 160px)))}
@@ -655,4 +655,52 @@ html.person-sources .banner{display:none}
     border-radius:8px;background:var(--bg);font-size:1rem;z-index:30
   }
   .finder.is-open .finder-pop{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:calc(100% + 56px);width:auto;z-index:31}
+}
+
+/* F41: content headings step down from h1 to h3. Header brand and the
+   visually hidden tree title keep their own sizes. */
+body.page main h1,.story-wrap h1,.wrap h1,.map-side h1{
+  font-size:28px;line-height:1.2;
+}
+body.page main h2,.story-wrap h2,.wrap h2,.map-side h2,.people-page h2{
+  font-size:22px;line-height:1.28;
+}
+body.page main h3,.story-wrap h3,.wrap h3,.people-page h3,.notes h3{
+  font-size:18px;line-height:1.35;
+}
+#start-title{font-size:26px;line-height:1.2}
+#alex-line-title{font-size:21px;line-height:1.28}
+@media (min-width:801px){
+  body.page main h1,.story-wrap h1,.wrap h1,.map-side h1{
+    font-size:34px;line-height:1.2;
+  }
+  body.page main h2,.story-wrap h2,.wrap h2,.map-side h2,.people-page h2{
+    font-size:26px;line-height:1.28;
+  }
+  body.page main h3,.story-wrap h3,.wrap h3,.people-page h3,.notes h3{
+    font-size:20px;line-height:1.35;
+  }
+  #start-title{font-size:34px;line-height:1.2}
+  #alex-line-title{font-size:24px;line-height:1.28}
+}
+
+/* F43: scrolled family-list rows stay behind the sticky jump bar. */
+#familylist,.family-list{padding-top:0}
+.list-jump,.family-jump{top:0;padding-top:8px;background:#FAF8F4}
+
+/* F44: citation pills are 44px tap targets. Grouped sources open as a card. */
+a.cite{
+  min-height:44px;min-width:44px;display:inline-flex;
+  align-items:center;justify-content:center;
+}
+.cite-group{display:inline-block;margin:0 4px;vertical-align:baseline;max-width:100%}
+.cite-group[open]{display:block;margin:8px 0}
+.cite-group[open] ul{
+  display:block;margin:8px 0 0;padding:8px 12px 8px 28px;
+  border:1px solid var(--line);border-radius:12px;background:var(--card);
+}
+
+/* F46: Desktop Home keeps one status bar, the keystrip. Tree still has it. */
+@media (min-width:801px){
+  html.home-open body.tree .banner{display:none}
 }
