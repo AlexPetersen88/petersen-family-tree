@@ -534,6 +534,16 @@ def map_widget(pin):
 
 def clean_reader_text(text):
     """Drop internal ids, research file paths, and bare coordinates from reader text, not from tags."""
+    scripts = []
+
+    def stash(match):
+        scripts.append(match.group(0))
+        return f"\x00SCRIPT{len(scripts) - 1}\x00"
+
+    # Keep the Hide tools IIFE intact. The empty-paren cleanup below would
+    # otherwise turn "(function()" into "(function".
+    text = re.sub(r"<script>[\s\S]*?</script>", stash, text)
+
     def outside(pattern, repl, source):
         parts = re.split(r"(<[^>]+>)", source)
         return "".join(
@@ -551,6 +561,8 @@ def clean_reader_text(text):
     text = outside(r"\s+,", ",", text)
     text = outside(r"\s+\.", ".", text)
     text = outside(r" {2,}", " ", text)
+    for i, script in enumerate(scripts):
+        text = text.replace(f"\x00SCRIPT{i}\x00", script)
     return text
 
 
@@ -614,13 +626,18 @@ def source_title(body):
 
 
 def group_cites(html_text, titles):
-    """Turn a run of source chips into one control that opens their titles."""
-    pattern = re.compile(
-        r'(?:<a class="cite" href="source-key\.html#([SK]\d+)">\1</a>(?:\s*,\s*)?)+'
-    )
+    """Turn a run of source chips into one control that opens their titles.
+
+    Parentheses that only wrapped the citation run are dropped, so a closed
+    group sits in the sentence as a single pill instead of "(3 sources)".
+    """
+    cite = r'<a class="cite" href="source-key\.html#[SK]\d+">[SK]\d+</a>'
+    run = rf'(?:{cite}(?:\s*,\s*)?)+'
+    pattern = re.compile(rf'\(\s*({run})\s*\)|({run})')
 
     def repl(match):
-        sids = re.findall(r'href="source-key\.html#([SK]\d+)"', match.group(0))
+        chunk = match.group(1) or match.group(2)
+        sids = re.findall(r'href="source-key\.html#([SK]\d+)"', chunk)
         if len(sids) < 2:
             return match.group(0)
         items = "".join(
@@ -633,7 +650,33 @@ def group_cites(html_text, titles):
             f"<ul>{items}</ul></details>"
         )
 
-    return pattern.sub(repl, html_text)
+    html_text = pattern.sub(repl, html_text)
+    return unwrap_cite_group_parens(html_text)
+
+
+def unwrap_cite_group_parens(html_text):
+    """Drop parentheses that wrap a grouped citation control.
+
+    Source titles can contain their own parentheses, so the groups are
+    stashed before the wrapping pair is removed.
+    """
+    held = []
+
+    def stash(match):
+        held.append(match.group(0))
+        return f"\x00CITEGROUP{len(held) - 1}\x00"
+
+    html_text = re.sub(
+        r'<details class="cite-group">[\s\S]*?</details>',
+        stash,
+        html_text,
+    )
+    html_text = re.sub(r"\(([^()]*\x00CITEGROUP\d+\x00[^()]*)\)", r"\1", html_text)
+    html_text = re.sub(r"\(\s*(?=\x00CITEGROUP\d+\x00)", "", html_text)
+    html_text = re.sub(r"(\x00CITEGROUP\d+\x00)([;,\s]*)\)", r"\1\2", html_text)
+    for i, block in enumerate(held):
+        html_text = html_text.replace(f"\x00CITEGROUP{i}\x00", block)
+    return html_text
 
 
 def paragraph_class(raw):
@@ -1098,11 +1141,10 @@ def render():
         if "*" in article:
             raise SystemExit(f"Unconverted markdown left in {chapter['html']}")
         document = link_first_people(clean_reader_text(document))
-        # Chapter 1 is the page with a long run of separate source chips.
-        # Group each run into one "N sources" control. The short version and
-        # the kids' telling have no source chips to group.
-        if chapter["html"].startswith("01-"):
-            document = group_cites(document, source_titles)
+        # Chapters 1–4 group each comma-separated citation run into one
+        # "N sources" control. The short version and the kids' telling have
+        # no source chips to group.
+        document = group_cites(document, source_titles)
         (ROOT / chapter["html"]).write_text(document, encoding="utf-8")
 
     # The change log names people and sources the chapters keep out. Copy that
