@@ -626,14 +626,17 @@ def source_title(body):
 
 
 def group_cites(html_text, titles):
-    """Turn a run of source chips into one control that opens their titles.
+    """Turn a run of source chips into one inline control that opens their titles.
 
     Parentheses that only wrapped the citation run are dropped, so a closed
     group sits in the sentence as a single pill instead of "(3 sources)".
+    The expandable list is lifted out of the paragraph so the prose stays
+    inside <p> and keeps the chapter serif.
     """
     cite = r'<a class="cite" href="source-key\.html#[SK]\d+">[SK]\d+</a>'
     run = rf'(?:{cite}(?:\s*,\s*)?)+'
     pattern = re.compile(rf'\(\s*({run})\s*\)|({run})')
+    panels = []
 
     def repl(match):
         chunk = match.group(1) or match.group(2)
@@ -645,13 +648,32 @@ def group_cites(html_text, titles):
             for sid in sids
         )
         word = "source" if len(sids) == 1 else "sources"
+        n = len(panels) + 1
+        panels.append(
+            f'<div id="cg-{n}" class="cite-group-panel" hidden><ul>{items}</ul></div>'
+        )
         return (
-            f'<details class="cite-group"><summary>{len(sids)} {word}</summary>'
-            f"<ul>{items}</ul></details>"
+            f'<span class="cite-group"><button type="button" class="cite-group-btn" '
+            f'aria-expanded="false" aria-controls="cg-{n}">{len(sids)} {word}</button></span>'
+            f"\x00PANEL{n}\x00"
         )
 
     html_text = pattern.sub(repl, html_text)
-    return unwrap_cite_group_parens(html_text)
+    html_text = unwrap_cite_group_parens(html_text)
+    html_text = lift_cite_panels(html_text, panels)
+    html_text = re.sub(
+        r'(<span class="cite-group">[\s\S]*?</span>)\s+([.,;:!?])',
+        r"\1\2",
+        html_text,
+    )
+    html_text = re.sub(
+        r'\(\s*(<a class="cite" href="source-key\.html#[SK]\d+">[SK]\d+</a>)\s*\)',
+        r"(\1)",
+        html_text,
+    )
+    html_text = re.sub(r"\(\s+(<a class=\"cite\")", r"(\1", html_text)
+    html_text = re.sub(r'(<a class="cite" href="source-key\.html#[SK]\d+">[SK]\d+</a>)\s+\)', r"\1)", html_text)
+    return html_text
 
 
 def unwrap_cite_group_parens(html_text):
@@ -667,7 +689,7 @@ def unwrap_cite_group_parens(html_text):
         return f"\x00CITEGROUP{len(held) - 1}\x00"
 
     html_text = re.sub(
-        r'<details class="cite-group">[\s\S]*?</details>',
+        r'<span class="cite-group">[\s\S]*?</span>\x00PANEL\d+\x00',
         stash,
         html_text,
     )
@@ -677,6 +699,54 @@ def unwrap_cite_group_parens(html_text):
     for i, block in enumerate(held):
         html_text = html_text.replace(f"\x00CITEGROUP{i}\x00", block)
     return html_text
+
+
+def lift_cite_panels(html_text, panels):
+    """Move each source list out of its paragraph or list item.
+
+    A <div> inside <p> would auto-close the paragraph and drop the following
+    prose out of the chapter serif. Panels sit right after the <p>, or inside
+    the <li> because a <ul> cannot hold a loose <div>.
+    """
+    if not panels:
+        return html_text
+
+    def panel_html(ids):
+        return "".join(panels[i - 1] for i in ids)
+
+    def lift_p(match):
+        block = match.group(0)
+        ids = [int(n) for n in re.findall(r"\x00PANEL(\d+)\x00", block)]
+        if not ids:
+            return block
+        for n in ids:
+            block = block.replace(f"\x00PANEL{n}\x00", "")
+        return block + "\n" + "\n".join(panels[n - 1] for n in ids)
+
+    def lift_li(match):
+        block = match.group(0)
+        ids = [int(n) for n in re.findall(r"\x00PANEL(\d+)\x00", block)]
+        if not ids:
+            return block
+        for n in ids:
+            block = block.replace(f"\x00PANEL{n}\x00", "")
+        return block[:-5] + panel_html(ids) + "</li>"
+
+    html_text = re.sub(r"<p\b[^>]*>[\s\S]*?</p>", lift_p, html_text)
+    html_text = re.sub(r"<li\b[^>]*>[\s\S]*?</li>", lift_li, html_text)
+    leftover = re.findall(r"\x00PANEL(\d+)\x00", html_text)
+    if leftover:
+        raise SystemExit(f"Citation panels left inside unexpected markup: {leftover}")
+    return html_text
+
+
+def chapter_h1(title, ids):
+    text = inline(title, ids, False)
+    return re.sub(
+        r"\((\d{4}–(?:\d{4}|present))\)",
+        r'<span class="nowrap">(\1)</span>',
+        text,
+    )
 
 
 def paragraph_class(raw):
@@ -861,7 +931,7 @@ def page(title, current, body, tools=True):
 <link rel="canonical" href="{url}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230C3B2E'/%3E%3C/svg%3E">
 <script>
-try{{var v=localStorage.getItem("petersen-story-tools");var tight=matchMedia("(max-width:800px), (max-height:700px)").matches;if(v==="hidden"||(v!=="shown"&&tight))document.documentElement.classList.add("story-tools-collapsed")}}catch(e){{}}
+try{{var v=localStorage.getItem("petersen-story-tools");if(v!=="shown")document.documentElement.classList.add("story-tools-collapsed")}}catch(e){{}}
 </script>
 <link rel="stylesheet" href="../style.css">
 </head>
@@ -875,6 +945,20 @@ try{{var v=localStorage.getItem("petersen-story-tools");var tight=matchMedia("(m
 <script src="../common.js"></script>
 <script src="../lineage.js"></script>
 <script src="../finder.js"></script>
+<script>
+(function(){{
+  document.addEventListener("click",function(e){{
+    var btn=e.target.closest(".cite-group-btn");
+    if(!btn)return;
+    var panel=document.getElementById(btn.getAttribute("aria-controls"));
+    if(!panel)return;
+    var open=btn.getAttribute("aria-expanded")==="true";
+    btn.setAttribute("aria-expanded",open?"false":"true");
+    if(open)panel.setAttribute("hidden","");
+    else panel.removeAttribute("hidden");
+  }});
+}})();
+</script>
 </body>
 </html>
 """
@@ -1121,7 +1205,7 @@ def render():
         dek_html = f'<p class="dek">{inline(dek, ids, True)}</p>\n' if dek else ""
         article = (
             "<article class=\"chapter\">\n"
-            f"<h1>{inline(title, ids, False)}</h1>\n"
+            f"<h1>{chapter_h1(title, ids)}</h1>\n"
             f"{dek_html}"
             f"{render_blocks(body_lines, ids)}\n"
             "</article>"

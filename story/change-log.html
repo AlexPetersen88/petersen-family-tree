@@ -23,7 +23,7 @@
 <link rel="canonical" href="https://alexpetersen88.github.io/petersen-family-tree/story/change-log.html">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230C3B2E'/%3E%3C/svg%3E">
 <script>
-try{var v=localStorage.getItem("petersen-story-tools");var tight=matchMedia("(max-width:800px), (max-height:700px)").matches;if(v==="hidden"||(v!=="shown"&&tight))document.documentElement.classList.add("story-tools-collapsed")}catch(e){}
+try{var v=localStorage.getItem("petersen-story-tools");if(v!=="shown")document.documentElement.classList.add("story-tools-collapsed")}catch(e){}
 </script>
 <link rel="stylesheet" href="../style.css">
 </head>
@@ -152,5 +152,19 @@ try{var v=localStorage.getItem("petersen-story-tools");var tight=matchMedia("(ma
 <script src="../common.js"></script>
 <script src="../lineage.js"></script>
 <script src="../finder.js"></script>
+<script>
+(function(){
+  document.addEventListener("click",function(e){
+    var btn=e.target.closest(".cite-group-btn");
+    if(!btn)return;
+    var panel=document.getElementById(btn.getAttribute("aria-controls"));
+    if(!panel)return;
+    var open=btn.getAttribute("aria-expanded")==="true";
+    btn.setAttribute("aria-expanded",open?"false":"true");
+    if(open)panel.setAttribute("hidden","");
+    else panel.removeAttribute("hidden");
+  });
+})();
+</script>
 </body>
 </html>
