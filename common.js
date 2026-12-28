@@ -122,13 +122,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
 });
 const STORY_TOOLS_KEY='petersen-story-tools';
-function storyToolsTight(){return matchMedia('(max-width:800px), (max-height:700px)').matches}
 function storyToolsPref(){try{return localStorage.getItem(STORY_TOOLS_KEY)}catch(e){return null}}
 function storyToolsCollapsed(){
   const saved=storyToolsPref();
-  if(saved==='hidden')return true;
   if(saved==='shown')return false;
-  return storyToolsTight();
+  return true;
 }
 function applyStoryTools(collapsed){
   const btn=document.getElementById('storytoolstoggle');
@@ -153,7 +151,7 @@ function initStoryTools(){
   });
   matchMedia('(max-width:800px), (max-height:700px)').addEventListener('change',()=>{
     if(storyToolsPref())return;
-    applyStoryTools(storyToolsTight());
+    applyStoryTools(true);
   });
   addEventListener('pageshow',()=>applyStoryTools(storyToolsCollapsed()));
 }

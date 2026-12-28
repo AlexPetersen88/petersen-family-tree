@@ -475,7 +475,26 @@ function tightenFocus(layout, focusId){
   });
   return layout;
 }
-function layoutFocus(id){return tightenFocus(computeLayout(neighborhood(id), id), id)}
+function compactFocusChildren(layout, focusId){
+  // Phone Focus shows two 165px cards with a 28px gap. Keep the child row
+  // on that same step so a centered couple also lines the visible pair up
+  // with the parent and couple columns.
+  if(!MOBILE())return layout;
+  const {pos, gen}=layout;
+  if(!pos[focusId])return layout;
+  const kids=Object.keys(pos).filter(id=>gen[id]===gen[focusId]+1&&(
+    (P[id].parents||[]).includes(focusId)||(P[focusId].children||[]).includes(id)
+  )).sort((a,b)=>pos[a].x-pos[b].x);
+  if(!kids.length)return layout;
+  const spouses=(P[focusId].spouses||[]).map(s=>s.id).filter(id=>pos[id]&&gen[id]===gen[focusId]);
+  const couple=[focusId,...spouses];
+  const mid=couple.reduce((s,id)=>s+pos[id].x,0)/couple.length;
+  const step=W+COUPLE_GAP;
+  const start=mid-((kids.length-1)*step)/2;
+  kids.forEach((id,i)=>{pos[id].x=start+i*step});
+  return layout;
+}
+function layoutFocus(id){return compactFocusChildren(tightenFocus(computeLayout(neighborhood(id), id), id), id)}
 let gen, pos, fullTree=false, layoutKey='';
 let fullLayout=computeLayout(null);
 function useLayout(next){gen=next.gen;pos=next.pos}
@@ -634,17 +653,18 @@ function badgeLines(label,maxText,size){
 function addBadges(parent,parts){
   const narrow=MOBILE();
   // Phone cards are 165px on screen. Keep "Confirmed by family" on one line
-  // at 13px or larger, inside a 150px pill.
+  // at 13px or larger after the SVG scale, inside a pill that fits the card.
   const icon=narrow?12:16,after=narrow?3:8,between=24,padX=narrow?3:8;
-  const maxPill=narrow?Math.max(48,150/PHONE_K):Math.max(48,W-8);
-  let size=narrow?14:16;
+  const maxPill=narrow?Math.max(48,158/PHONE_K):Math.max(48,W-8);
+  const floor=narrow?13/PHONE_K:16;
+  let size=narrow?Math.max(15,floor):16;
   const linesFor=(label)=>{
     const max=maxPill-icon-after-padX*2;
-    for(let s=14;s>=13;s--){
+    for(let s=16;s>=floor;s-=0.25){
       if(textWidth(label,s)<=max){size=s;return [label]}
     }
-    size=13;
-    return badgeLines(label,max,13);
+    size=floor;
+    return badgeLines(label,max,floor);
   };
   const laid=parts.map(([kind,label])=>{
     const lines=narrow?linesFor(label):[label];
@@ -904,21 +924,10 @@ function viewPerson(id,opts={}){
     const spanPx=couple.span*k;
     const fits=!fullTree&&spanPx<=box.w-8;
     const x=fits?couple.x:pos[id].x;
+    // Center the couple on the 390px canvas so parent, couple, and the
+    // visible child pair share the 16..181 and 209..374 columns.
     tx=box.w/2-k*x;
     apply();
-    // The child row can sit a few pixels left of the couple. Keep at least
-    // 16px between the leftmost on-screen card and the screen edge.
-    let minLeft=Infinity;
-    Object.keys(pos).forEach(qid=>{
-      const n=nodes[qid];
-      if(!n||n.style.display==='none')return;
-      const r=n.getBoundingClientRect();
-      if(r.right>0&&r.left<box.w)minLeft=Math.min(minLeft,r.left);
-    });
-    if(minLeft<16){
-      tx+=16-minLeft;
-      apply();
-    }
     return;
   }
   if(fullTree||!opts.force){
@@ -1067,6 +1076,38 @@ svg.addEventListener('pointermove',e=>{
     tx=e.clientX-drag.x;ty=e.clientY-drag.y;apply();
   }
 });
+function phoneFocusKids(id){
+  if(!id||!pos[id])return [];
+  return Object.keys(pos).filter(qid=>gen[qid]===gen[id]+1&&(
+    (P[qid].parents||[]).includes(id)||(P[id].children||[]).includes(qid)
+  )).sort((a,b)=>pos[a].x-pos[b].x);
+}
+function snapPhoneChildRow(){
+  if(!MOBILE()||fullTree)return false;
+  const id=selected||ROOT;
+  const kids=phoneFocusKids(id);
+  if(kids.length<=2)return false;
+  const box=visibleBox();
+  const coupleTx=box.w/2-k*focusFrame(id).x;
+  let best={dist:Math.abs(coupleTx-tx),tx:coupleTx};
+  kids.forEach(kid=>{
+    const want=16-k*(pos[kid].x-W/2);
+    const dist=Math.abs(want-tx);
+    if(dist<best.dist)best={dist,tx:want};
+  });
+  tx=best.tx;
+  apply();
+  return true;
+}
+function pagePhoneChildren(dir){
+  if(!MOBILE()||fullTree)return false;
+  const id=selected||ROOT;
+  const kids=phoneFocusKids(id);
+  if(kids.length<=2)return false;
+  tx-=dir*(W+COUPLE_GAP)*k;
+  snapPhoneChildRow();
+  return true;
+}
 function generationTarget(dir){
   const id=selected||ROOT;
   if(!P[id])return null;
@@ -1095,6 +1136,10 @@ function endPointer(e){
   if(MOBILE()&&moved&&!wasPinch&&Math.abs(dy)>64&&Math.abs(dy)>Math.abs(dx)*1.3){
     const next=generationTarget(dy>0?-1:1);
     if(next)show(next,{force:true,focus:false,sheet:false,history:'push'});
+    return;
+  }
+  if(MOBILE()&&moved&&!wasPinch&&Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.3){
+    snapPhoneChildRow();
     return;
   }
   if(!id)return;
@@ -1391,8 +1436,14 @@ addEventListener('keydown',e=>{
   if(e.key==='+'||e.key==='='){zoom(1.2);e.preventDefault()}
   else if(e.key==='-'||e.key==='_'){zoom(1/1.2);e.preventDefault()}
   else if(e.key==='0'){viewPerson(selected||ROOT,{force:true});e.preventDefault()}
-  else if(e.key==='ArrowLeft'){tx+=48;apply();e.preventDefault()}
-  else if(e.key==='ArrowRight'){tx-=48;apply();e.preventDefault()}
+  else if(e.key==='ArrowLeft'){
+    if(!pagePhoneChildren(-1)){tx+=48;apply()}
+    e.preventDefault();
+  }
+  else if(e.key==='ArrowRight'){
+    if(!pagePhoneChildren(1)){tx-=48;apply()}
+    e.preventDefault();
+  }
   else if(e.key==='ArrowUp'){ty+=48;apply();e.preventDefault()}
   else if(e.key==='ArrowDown'){ty-=48;apply();e.preventDefault()}
 });
